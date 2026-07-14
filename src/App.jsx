@@ -265,11 +265,17 @@ function App() {
       { english: sentence.english, malayalam: sentence.malayalam }
     ]
 
-    // Past the last phrase → advance to next sentence
+    // Past the last phrase → advance to next sentence or next paragraph
     if (phraseIdx >= phrases.length) {
       const isFullParagraph = playModeRef.current === 'paragraph'
-      if (isFullParagraph && sentenceIdx + 1 < sentences.length) {
-        speakPhrase(paraIdx, sentenceIdx + 1, 0, true)
+      if (isFullParagraph) {
+        if (sentenceIdx + 1 < sentences.length) {
+          speakPhrase(paraIdx, sentenceIdx + 1, 0, true)
+        } else if (paraIdx + 1 < STUDY_DATA.length) {
+          speakPhrase(paraIdx + 1, 0, 0, true)
+        } else {
+          stop()
+        }
       } else {
         stop()
       }
@@ -472,6 +478,16 @@ function App() {
     }
   }, [])
 
+  // Auto-scroll active word into view within the story container
+  useEffect(() => {
+    if (status === 'playing') {
+      const activeEl = document.querySelector('.word-active')
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    }
+  }, [activeWordIndex, playingParaIdx, status])
+
   // Handle clicking on a word in the paragraph views
   const handleWordClick = (paraIdx, wordStr) => {
     const vocab = getMatchingVocab(paraIdx, wordStr)
@@ -494,6 +510,28 @@ function App() {
       v.word.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.meaning.includes(searchQuery)
     )
+  }
+
+  const getFilteredVocabulary = () => {
+    if (!searchQuery) {
+      const activeIdx = playingParaIdx !== -1 ? playingParaIdx : 0
+      return {
+        vocab: STUDY_DATA[activeIdx].vocabulary,
+        paraIdx: activeIdx
+      }
+    }
+    const allMatches = []
+    STUDY_DATA.forEach((para, paraIdx) => {
+      para.vocabulary.forEach(v => {
+        if (v.word.toLowerCase().includes(searchQuery.toLowerCase()) || v.meaning.includes(searchQuery)) {
+          allMatches.push({ ...v, paraIdx })
+        }
+      })
+    })
+    return {
+      vocab: allMatches,
+      paraIdx: null
+    }
   }
 
   // Check if a word in the paragraph is part of the hovered vocabulary term
@@ -598,172 +636,227 @@ function App() {
         </div>
       </section>
 
-      {/* Main Sequential Content Layout */}
-      <main className="content-container">
-        {STUDY_DATA.map((para, paraIdx) => {
-          const isCurrentlyPlayingThisPara = playingParaIdx === paraIdx
-          const filteredVocab = getFilteredVocabularyForPara(paraIdx)
+      {/* Main Split-Screen Story Layout */}
+      <main className="story-layout-grid">
+        
+        {/* Left Column: Scrollable Story Reader */}
+        <section className="panel-card story-reader-container">
+          <div className="panel-card-header">
+            <h2>📖 The Story (കഥാ വായന)</h2>
+            <div className="title-divider"></div>
+          </div>
           
-          return (
-            <article key={para.id} className="paragraph-section-card">
-              <div className="paragraph-title-header">
-                <h2>{para.title}</h2>
-                <div className="title-divider"></div>
-              </div>
-
-              {/* Sub-grid for Paragraph Reader & Sentence translations */}
-              <div className="paragraph-subgrid">
-                
-                {/* 1. English Reader Panel */}
-                <div className="panel reader-panel">
-                  <div className="panel-title">
-                    <h4>English Reading</h4>
-                  </div>
-                  
-                  <div className="text-display-box">
-                    <p className="text-content">
-                      {paragraphsWords[paraIdx].map((word, i) => {
-                        let cls = 'word-span'
-                        if (isCurrentlyPlayingThisPara && i === activeWordIndex) {
-                          cls += ' word-active'
-                        } else if (isCurrentlyPlayingThisPara && activeWordIndex > 0 && i < activeWordIndex) {
-                          cls += ' word-spoken'
-                        }
-                        
-                        if (isWordHoveredInVocab(paraIdx, word)) {
-                          cls += ' word-hovered-vocab'
-                        }
-                        
-                        const vocabMatch = getMatchingVocab(paraIdx, word)
-                        if (vocabMatch) {
-                          cls += ' has-vocab'
-                        }
-
-                        return (
-                          <span
-                            key={i}
-                            className={cls}
-                            onClick={() => handleWordClick(paraIdx, word)}
-                            title={vocabMatch ? `Meaning: ${vocabMatch.meaning}` : 'Click word for vocabulary lookup'}
-                          >
-                            {word}{' '}
-                          </span>
-                        )
-                      })}
-                    </p>
-
-                    <div className="audio-control-bar">
-                      <div className="status-indicator">
-                        <span className={`status-dot ${isCurrentlyPlayingThisPara ? status : 'idle'}`} />
-                        <span className="status-text">
-                          {(!isCurrentlyPlayingThisPara || status === 'idle') && 'Ready to play'}
-                          {isCurrentlyPlayingThisPara && status === 'playing' && (
-                            playMode === 'paragraph'
-                              ? `Reading... [${playLang === 'en' ? 'English' : 'Malayalam'}]`
-                              : playMode === 'sentence'
-                              ? `Reading Sentence... [${playLang === 'en' ? 'English' : 'Malayalam'}]`
-                              : 'Playing...'
-                          )}
-                          {isCurrentlyPlayingThisPara && status === 'paused' && 'Paused'}
-                        </span>
-                      </div>
-                      <div className="button-group">
-                        {isCurrentlyPlayingThisPara && status === 'playing' ? (
-                          <button className="ctrl-btn btn-pause" onClick={pause}>
-                            ⏸ Pause
-                          </button>
-                        ) : (
-                          <button 
-                            className="ctrl-btn btn-play" 
-                            onClick={() => playParagraph(paraIdx)}
-                          >
-                            ▶ {isCurrentlyPlayingThisPara && status === 'paused' ? 'Resume' : 'Play Paragraph'}
-                          </button>
-                        )}
-                        <button
-                          className="ctrl-btn btn-stop"
-                          onClick={stop}
-                          disabled={!isCurrentlyPlayingThisPara || status === 'idle'}
-                        >
-                          ⏹ Stop
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. English with Malayalam Sentence Reading Panel */}
-                <div className="panel translation-panel">
-                  <div className="panel-title">
-                    <h4>English with Malayalam Reading</h4>
-                  </div>
-                  <div className="sentence-list">
-                    {para.sentences.map((s, sIdx) => {
-                      const isCurrentPlaying = activeSentenceId === s.id && status === 'playing' && isCurrentlyPlayingThisPara
-                      const isCurrentPlayingMl = isCurrentPlaying && playLang === 'ml'
-                      const isCurrentPlayingEn = isCurrentPlaying && playLang === 'en'
+          <div className="story-reader-body">
+            {STUDY_DATA.map((para, paraIdx) => {
+              const isCurrentlyPlayingThisPara = playingParaIdx === paraIdx
+              
+              return (
+                <div 
+                  key={para.id} 
+                  className={`story-paragraph-block ${isCurrentlyPlayingThisPara ? 'active-para' : ''}`}
+                  onClick={() => {
+                    if (status === 'idle') {
+                      setPlayingParaIdx(paraIdx)
+                      if (para.sentences.length > 0) {
+                        setActiveSentenceId(para.sentences[0].id)
+                      }
+                    }
+                  }}
+                >
+                  <p className="story-text-content">
+                    {paragraphsWords[paraIdx].map((word, i) => {
+                      let cls = 'word-span'
+                      if (isCurrentlyPlayingThisPara && i === activeWordIndex) {
+                        cls += ' word-active'
+                      } else if (isCurrentlyPlayingThisPara && activeWordIndex > 0 && i < activeWordIndex) {
+                        cls += ' word-spoken'
+                      }
                       
+                      if (isWordHoveredInVocab(paraIdx, word)) {
+                        cls += ' word-hovered-vocab'
+                      }
+                      
+                      const vocabMatch = getMatchingVocab(paraIdx, word)
+                      if (vocabMatch) {
+                        cls += ' has-vocab'
+                      }
+
                       return (
-                        <div 
-                          key={s.id} 
-                          className={`sentence-card ${isCurrentlyPlayingThisPara && activeSentenceId === s.id ? 'active' : ''}`}
+                        <span
+                          key={i}
+                          className={cls}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleWordClick(paraIdx, word)
+                          }}
+                          title={vocabMatch ? `Meaning: ${vocabMatch.meaning}` : 'Click word for vocabulary lookup'}
                         >
-                          <div className="sentence-header-row">
-                            <button 
-                              className="speak-sentence-btn"
-                              onClick={() => playSentence(paraIdx, s.english, s.id)}
-                            >
-                              {isCurrentPlayingEn && '🔊 English...'}
-                              {isCurrentPlayingMl && '🔊 Malayalam...'}
-                              {!isCurrentPlaying && '🔈 Listen'}
-                            </button>
-                          </div>
-                          <div className={`english-sentence ${isCurrentPlayingEn ? 'highlight-active-lang' : ''}`}>
-                            {s.english}
-                          </div>
-                          <div className={`malayalam-sentence ${isCurrentPlayingMl ? 'highlight-active-lang' : ''}`}>
-                            {s.malayalam}
-                          </div>
-                        </div>
+                          {word}{' '}
+                        </span>
                       )
                     })}
-                  </div>
+                  </p>
                 </div>
+              )
+            })}
+          </div>
 
-              </div>
-
-              {/* 3. Below Vocabulary Panel */}
-              <div className="panel vocabulary-panel">
-                <div className="panel-title">
-                  <h4>✍️ Vocabulary</h4>
-                </div>
-                <div className="vocab-grid">
-                  {filteredVocab.length > 0 ? (
-                    filteredVocab.map((v, vIdx) => (
-                      <div
-                        key={vIdx}
-                        id={`vocab-p${paraIdx}-${v.word.replace(/\s+/g, '-').toLowerCase()}`}
-                        className="vocab-card"
-                        onMouseEnter={() => setHoveredVocab({ paraIdx, word: v.word })}
-                        onMouseLeave={() => setHoveredVocab(null)}
-                      >
-                        <div className="vocab-card-header">
-                          <span className="vocab-term">{v.word}</span>
-                          <span className="vocab-index">#{vIdx + 1}</span>
-                        </div>
-                        <div className="vocab-meaning">{v.meaning}</div>
-                      </div>
-                    ))
+          {/* Sticky Player Controls at the bottom of the Left Container */}
+          <div className="story-reader-footer">
+            <div className="status-indicator">
+              <span className={`status-dot ${playingParaIdx !== -1 ? status : 'idle'}`} />
+              <span className="status-text">
+                {playingParaIdx === -1 || status === 'idle' ? (
+                  'Select a paragraph to start'
+                ) : (
+                  status === 'playing' ? (
+                    playMode === 'paragraph'
+                      ? `Reading Paragraph ${playingParaIdx + 1}... [${playLang === 'en' ? 'English' : 'Malayalam'}]`
+                      : playMode === 'sentence'
+                      ? `Reading Sentence... [${playLang === 'en' ? 'English' : 'Malayalam'}]`
+                      : 'Playing...'
+                  ) : status === 'paused' ? (
+                    'Paused'
                   ) : (
-                    <div className="no-vocab-results">
-                      No vocabulary terms match "{searchQuery}" in this paragraph.
+                    'Ready to play'
+                  )
+                )}
+              </span>
+            </div>
+            <div className="button-group">
+              {playingParaIdx !== -1 && status === 'playing' ? (
+                <button className="ctrl-btn btn-pause" onClick={pause}>
+                  ⏸ Pause
+                </button>
+              ) : (
+                <button 
+                  className="ctrl-btn btn-play" 
+                  onClick={() => {
+                    const idx = playingParaIdx === -1 ? 0 : playingParaIdx
+                    playParagraph(idx)
+                  }}
+                >
+                  ▶ {playingParaIdx !== -1 && status === 'paused' ? 'Resume' : 'Play'}
+                </button>
+              )}
+              <button
+                className="ctrl-btn btn-stop"
+                onClick={stop}
+                disabled={playingParaIdx === -1 || status === 'idle'}
+              >
+                ⏹ Stop
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Column: Synced Side Panel (Translation & Vocabulary) */}
+        <aside className="story-details-sidebar">
+          
+          {/* 1. Translation Panel */}
+          <div className="panel-card sidebar-card translation-card">
+            <div className="panel-card-header">
+              <h2>🗣️ Translation (വിവർത്തനം)</h2>
+              <p className="panel-desc">Current spoken sentences</p>
+            </div>
+            
+            <div className="translation-body">
+              {(() => {
+                let activeSentence = null
+                let activeParaIdx = playingParaIdx !== -1 ? playingParaIdx : 0
+                
+                if (activeSentenceId) {
+                  for (let pIdx = 0; pIdx < STUDY_DATA.length; pIdx++) {
+                    const s = STUDY_DATA[pIdx].sentences.find(s => s.id === activeSentenceId)
+                    if (s) {
+                      activeSentence = s
+                      activeParaIdx = pIdx
+                      break
+                    }
+                  }
+                } else if (playingParaIdx !== -1 && STUDY_DATA[playingParaIdx]?.sentences.length > 0) {
+                  activeSentence = STUDY_DATA[playingParaIdx].sentences[0]
+                } else {
+                  activeSentence = STUDY_DATA[0].sentences[0]
+                }
+                
+                const isCurrentPlaying = activeSentence && activeSentenceId === activeSentence.id && status === 'playing'
+                const isCurrentPlayingMl = isCurrentPlaying && playLang === 'ml'
+                const isCurrentPlayingEn = isCurrentPlaying && playLang === 'en'
+
+                return activeSentence ? (
+                  <div className="active-translation-box">
+                    <div className="sentence-header-row">
+                      <button 
+                        className="speak-sentence-btn"
+                        onClick={() => playSentence(activeParaIdx, activeSentence.english, activeSentence.id)}
+                      >
+                        {isCurrentPlayingEn && '🔊 English...'}
+                        {isCurrentPlayingMl && '🔊 Malayalam...'}
+                        {!isCurrentPlaying && '🔈 Listen'}
+                      </button>
                     </div>
-                  )}
-                </div>
-              </div>
-            </article>
-          )
-        })}
+                    <div className={`english-sentence ${isCurrentPlayingEn ? 'highlight-active-lang' : ''}`}>
+                      {activeSentence.english}
+                    </div>
+                    <div className={`malayalam-sentence ${isCurrentPlayingMl ? 'highlight-active-lang' : ''}`}>
+                      {activeSentence.malayalam}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="no-active-item">
+                    Select a sentence or play the story to view translation.
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+
+          {/* 2. Vocabulary Panel */}
+          <div className="panel-card sidebar-card vocabulary-card">
+            <div className="panel-card-header">
+              <h2>✍️ Vocabulary (പദാവലി)</h2>
+              <p className="panel-desc">Important words in this section</p>
+            </div>
+            
+            <div className="vocabulary-body">
+              {(() => {
+                const { vocab: filteredVocab, paraIdx: vocabParaIdx } = getFilteredVocabulary()
+                
+                return (
+                  <div className="sidebar-vocab-list">
+                    {filteredVocab.length > 0 ? (
+                      filteredVocab.map((v, vIdx) => {
+                        const actualParaIdx = vocabParaIdx !== null ? vocabParaIdx : v.paraIdx
+                        return (
+                          <div
+                            key={vIdx}
+                            id={`vocab-p${actualParaIdx}-${v.word.replace(/\s+/g, '-').toLowerCase()}`}
+                            className="vocab-card"
+                            onMouseEnter={() => setHoveredVocab({ paraIdx: actualParaIdx, word: v.word })}
+                            onMouseLeave={() => setHoveredVocab(null)}
+                          >
+                            <div className="vocab-card-header">
+                              <span className="vocab-term">{v.word}</span>
+                              <span className="vocab-index">#{vIdx + 1}</span>
+                            </div>
+                            <div className="vocab-meaning">{v.meaning}</div>
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <div className="no-vocab-results">
+                        No vocabulary terms match "{searchQuery}" in this section.
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+
+        </aside>
+      </main>
 
         {/* 4. Grammar Lecture Section */}
         <section className="grammar-lecture-section-card">
@@ -1016,8 +1109,6 @@ function App() {
             )}
           </div>
         </section>
-
-      </main>
 
       <footer className="app-footer">
         <p>Bilingual Audio Learning Assistant. Crafted for Malayalam speaking learners with grammar checks.</p>

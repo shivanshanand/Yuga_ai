@@ -237,37 +237,52 @@ body {
   color: #fff;
 }
 
-/* Sequential Content Container */
-.content-container {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
+/* Split-Screen Layout Container */
+.story-layout-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 24px;
+  align-items: start;
 }
 
-/* Paragraph Card styling */
-.paragraph-section-card {
+@media (max-width: 1024px) {
+  .story-layout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Panel Card Base */
+.panel-card {
   background: var(--bg-card);
   backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
-  padding: 32px;
+  padding: 24px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
-.paragraph-title-header {
+.panel-card-header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
-.paragraph-title-header h2 {
-  font-size: 1.6rem;
+.panel-card-header h2 {
+  font-size: 1.4rem;
   font-weight: 700;
   color: #fff;
   letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 .title-divider {
@@ -275,53 +290,145 @@ body {
   height: 4px;
   background: var(--accent-color);
   border-radius: 2px;
+  margin-top: 4px;
 }
 
-.paragraph-subgrid {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
+/* Story Reader Container */
+.story-reader-container {
+  max-height: 700px;
+  height: 700px;
+}
+
+.story-reader-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 12px;
+  display: flex;
+  flex-direction: column;
   gap: 24px;
 }
 
-@media (max-width: 1024px) {
-  .paragraph-subgrid {
-    grid-template-columns: 1fr;
-  }
+/* Paragraph blocks inside unified reader */
+.story-paragraph-block {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  transition: opacity 0.25s ease;
+  cursor: pointer;
+  margin-bottom: 24px;
+  opacity: 0.65;
 }
 
-/* Panels */
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.story-paragraph-block:hover {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.85;
 }
 
-.panel-title h4 {
-  font-size: 0.95rem;
+.story-paragraph-block.active-para {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.story-paragraph-title {
+  font-size: 0.9rem;
   text-transform: uppercase;
   color: var(--text-highlight);
-  letter-spacing: 0.05em;
+  margin-bottom: 8px;
   font-weight: 700;
+  letter-spacing: 0.05em;
 }
 
-/* 1. English Reader panel box */
-.text-display-box {
-  background: var(--bg-secondary);
-  border: 1px solid var(--vocab-border);
-  border-radius: 12px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  height: 100%;
-}
-
-.text-content {
-  font-size: 1.2rem;
-  line-height: 2;
+.story-text-content {
+  font-size: 1.15rem;
+  line-height: 1.9;
   color: #e2e8f0;
 }
 
+/* Sticky / Fixed Footer inside Story Reader */
+.story-reader-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 16px;
+  background: var(--bg-card);
+}
+
+/* Side Panels */
+.story-details-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-height: 700px;
+  height: 700px;
+}
+
+.sidebar-card {
+  flex: 1;
+  height: 50%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.translation-card {
+  min-height: 250px;
+}
+
+.vocabulary-card {
+  min-height: 350px;
+}
+
+.translation-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.vocabulary-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.active-translation-box {
+  background: rgba(30, 41, 59, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: slideDown 0.3s ease;
+}
+
+.no-active-item {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 30px 10px;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px dashed rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.sidebar-vocab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Word highlights & properties */
 .word-span {
   display: inline-block;
   padding: 0 4px;
@@ -454,16 +561,7 @@ body {
   cursor: not-allowed;
 }
 
-/* 2. Translation Pane */
-.sentence-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 380px;
-  overflow-y: auto;
-  padding-right: 8px;
-}
-
+/* Translation card sentence cards */
 .sentence-card {
   background: rgba(30, 41, 59, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -530,18 +628,7 @@ body {
   text-shadow: 0 0 6px rgba(96, 165, 250, 0.3);
 }
 
-/* 3. Vocabulary Panel below elements */
-.vocabulary-panel {
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  padding-top: 20px;
-}
-
-.vocab-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-}
-
+/* Vocabulary Panel below elements */
 .vocab-card {
   background: var(--bg-secondary);
   border: 1px solid var(--vocab-border);
@@ -583,31 +670,18 @@ body {
 }
 
 .no-vocab-results {
-  grid-column: 1 / -1;
   text-align: center;
   color: var(--text-muted);
   font-size: 0.85rem;
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
   border-radius: 8px;
+  width: 100%;
 }
 
 /* Flash effect */
 .flash-highlight {
   animation: flash-animation 1.5s ease-out;
-}
-
-@keyframes flash-animation {
-  0% {
-    background-color: rgba(59, 130, 246, 0.35);
-    border-color: var(--accent-color);
-    box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
-  }
-  100% {
-    background-color: var(--bg-secondary);
-    border-color: var(--vocab-border);
-    box-shadow: none;
-  }
 }
 
 /* Pulsing play dot */
